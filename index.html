@@ -81,7 +81,7 @@
 </div>
 
 <script>
-    const SHEET_ID = '17taC_77ErbvRT0xYLSAGk-JuMifqBPA_bb_G5scS0IA';
+    const URL_LOG_GOOGLE = 'https://google.com';
     const URL_REGISTRO_GOOGLE = 'https://google.com';
 
     const canvas = document.getElementById('lienzo');
@@ -99,51 +99,26 @@
     };
 
     function cargarListaEnVivo() {
-        return new Promise((resolve, reject) => {
-            window.google = window.google || {};
-            window.google.visualization = window.google.visualization || {};
-            window.google.visualization.Query = window.google.visualization.Query || {};
-
-            const script = document.createElement('script');
-            const temporizador = setTimeout(() => {
-                script.remove();
-                reject(new Error('Tiempo de espera agotado'));
-            }, 10000);
-
-            window.google.visualization.Query.setResponse = function(respuesta) {
-                clearTimeout(temporizador);
-                script.remove();
-
-                if (!respuesta || respuesta.status !== 'ok' || !respuesta.table) {
-                    reject(new Error('Respuesta inválida de Google Sheets'));
-                    return;
-                }
-
+        return fetch(URL_LOG_GOOGLE)
+            .then(res => res.text())
+            .then(texto => {
                 baseDeDatos = {};
-                const filas = respuesta.table.rows;
-                for (let i = 0; i < filas.length; i++) {
-                    const celdas = filas[i].c;
-                    if (celdas && celdas[0] && celdas[0].v != null) {
-                        const call = String(celdas[0].v).trim().toUpperCase();
-                        const nombre = (celdas[1] && celdas[1].v != null) ? String(celdas[1].v).trim() : '';
-                        if (call && call !== 'CALLSIGN') {
+                const lineas = texto.split(/\r?\n/);
+                for (let i = 1; i < lineas.length; i++) {
+                    const linea = lineas[i].trim();
+                    if (linea) {
+                        const partes = linea.split(',');
+                        const call = partes[0].replace(/"/g, '').trim().toUpperCase();
+                        const nombre = partes[1] ? partes[1].replace(/"/g, '').trim() : '';
+                        if (call) {
                             baseDeDatos[call] = nombre;
                         }
                     }
                 }
-                resolve();
-            };
-
-            script.onerror = function() {
-                clearTimeout(temporizador);
-                script.remove();
-                reject(new Error('No se pudo conectar con Google Sheets'));
-            };
-
-            script.src = `https://google.com{SHEET_ID}/gviz/tq?sheet=LOG&tq=SELECT%20A,B`;
-            document.body.appendChild(script);
-        });
+            });
     }
+
+    cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
 
     async function validarYGenerar() {
         const callIngresado = document.getElementById('callInput').value.trim().toUpperCase();
@@ -159,19 +134,11 @@
             return;
         }
 
-        mensajeError.style.color = '#0056b3';
-        mensajeError.textContent = 'Consultando log oficial en vivo...';
-        
-        try {
-            await cargarListaEnVivo();
-        } catch (err) {
-            mensajeError.style.color = '#d9534f';
-            mensajeError.textContent = 'Error: ' + err.message;
-            return;
+        if (Object.keys(baseDeDatos).length === 0) {
+            try {
+                await cargarListaEnVivo();
+            } catch (e) {}
         }
-
-        mensajeError.style.color = '#d9534f';
-        mensajeError.textContent = '';
 
         if (!(callIngresado in baseDeDatos)) {
             mensajeError.textContent = 'Lo sentimos, este indicativo aún no figura en el log oficial.';
