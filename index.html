@@ -134,11 +134,14 @@
             return;
         }
 
-        if (Object.keys(baseDeDatos).length === 0) {
-            try {
-                await cargarListaEnVivo();
-            } catch (e) {}
-        }
+        mensajeError.style.color = '#0056b3';
+        mensajeError.textContent = 'Verificando indicativo en el log oficial...';
+        try {
+            await cargarListaEnVivo();
+        } catch (e) {}
+
+        mensajeError.style.color = '#d9534f';
+        mensajeError.textContent = '';
 
         if (!(callIngresado in baseDeDatos)) {
             mensajeError.textContent = 'Lo sentimos, este indicativo aún no figura en el log oficial.';
@@ -179,8 +182,17 @@
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        const tracker = new Image();
-        tracker.src = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
+        if (URL_REGISTRO_GOOGLE && URL_REGISTRO_GOOGLE.startsWith('http')) {
+            fetch(URL_REGISTRO_GOOGLE, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    callsign: call,
+                    nombre: nombreActualGenerado
+                })
+            }).catch(err => console.error('Error registrando descarga:', err));
+        }
     }
 </script>
 
