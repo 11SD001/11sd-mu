@@ -99,7 +99,7 @@
     };
 
     function cargarListaEnVivo() {
-        return fetch(URL_LOG_GOOGLE + '&t=' + Date.now())
+        return fetch(URL_LOG_GOOGLE, { cache: 'no-store' })
             .then(res => res.text())
             .then(texto => {
                 baseDeDatos = {};
@@ -177,13 +177,11 @@
     function descargarCertificado() {
         const call = document.getElementById('callInput').value.trim().toUpperCase();
         
-        // 1. Descargar imagen JPG
         const enlace = document.createElement('a');
         enlace.download = `Certificado_${call}.jpg`;
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        // 2. Registrar descarga vía GET (100% compatible con todos los navegadores y GitHub Pages)
         const urlConDatos = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
         fetch(urlConDatos, { mode: 'no-cors' }).catch(err => console.error('Error registrando:', err));
     }
