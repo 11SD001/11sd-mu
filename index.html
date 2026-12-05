@@ -99,10 +99,10 @@
 
     async function cargarListaEnVivo() {
         const res = await fetch(`${URL_GOOGLE_API}?accion=leer&t=${Date.now()}`);
-        baseDeDatos = await res.json();
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const texto = await res.text();
+        baseDeDatos = JSON.parse(texto);
     }
-
-    cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
 
     async function validarYGenerar() {
         const callIngresado = document.getElementById('callInput').value.trim().toUpperCase();
@@ -119,10 +119,15 @@
         }
 
         mensajeError.style.color = '#0056b3';
-        mensajeError.textContent = 'Verificando indicativo en el log oficial...';
+        mensajeError.textContent = 'Consultando log oficial en vivo...';
+        
         try {
             await cargarListaEnVivo();
-        } catch (e) {}
+        } catch (err) {
+            mensajeError.style.color = '#d9534f';
+            mensajeError.textContent = 'Error de conexión con Google Sheets (' + err.message + '). Revisa la implementación en Apps Script.';
+            return;
+        }
 
         mensajeError.style.color = '#d9534f';
         mensajeError.textContent = '';
