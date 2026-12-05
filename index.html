@@ -81,7 +81,6 @@
 </div>
 
 <script>
-    // ID directo de tu hoja de cálculo 11SD-MU-LOG (lectura nativa instantánea sin caché)
     const SHEET_ID = '17taC_77ErbvRT0xYLSAGk-JuMifqBPA_bb_G5scS0IA';
     const URL_REGISTRO_GOOGLE = 'https://google.com';
 
@@ -99,25 +98,24 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    // Motor nativo Google Visualization (lee la pestaña LOG al instante sin bloqueos CORS)
     function cargarListaEnVivo() {
         return new Promise((resolve, reject) => {
-            const nombreCallback = 'gvizCb_' + Date.now();
-            const script = document.createElement('script');
+            window.google = window.google || {};
+            window.google.visualization = window.google.visualization || {};
+            window.google.visualization.Query = window.google.visualization.Query || {};
 
+            const script = document.createElement('script');
             const temporizador = setTimeout(() => {
-                delete window[nombreCallback];
                 script.remove();
                 reject(new Error('Tiempo de espera agotado'));
             }, 10000);
 
-            window[nombreCallback] = function(respuesta) {
+            window.google.visualization.Query.setResponse = function(respuesta) {
                 clearTimeout(temporizador);
-                delete window[nombreCallback];
                 script.remove();
 
                 if (!respuesta || respuesta.status !== 'ok' || !respuesta.table) {
-                    reject(new Error('Verifica que el botón Share esté en Anyone with the link'));
+                    reject(new Error('Respuesta inválida de Google Sheets'));
                     return;
                 }
 
@@ -125,9 +123,9 @@
                 const filas = respuesta.table.rows;
                 for (let i = 0; i < filas.length; i++) {
                     const celdas = filas[i].c;
-                    if (celdas && celdas[0] && celdas[0].v) {
+                    if (celdas && celdas[0] && celdas[0].v != null) {
                         const call = String(celdas[0].v).trim().toUpperCase();
-                        const nombre = (celdas[1] && celdas[1].v) ? String(celdas[1].v).trim() : '';
+                        const nombre = (celdas[1] && celdas[1].v != null) ? String(celdas[1].v).trim() : '';
                         if (call && call !== 'CALLSIGN') {
                             baseDeDatos[call] = nombre;
                         }
@@ -138,12 +136,11 @@
 
             script.onerror = function() {
                 clearTimeout(temporizador);
-                delete window[nombreCallback];
                 script.remove();
                 reject(new Error('No se pudo conectar con Google Sheets'));
             };
 
-            script.src = `https://google.com{SHEET_ID}/gviz/tq?sheet=LOG&tqx=out:json;responseHandler:${nombreCallback}&t=${Date.now()}`;
+            script.src = `https://google.com{SHEET_ID}/gviz/tq?sheet=LOG&tq=SELECT%20A,B`;
             document.body.appendChild(script);
         });
     }
@@ -210,13 +207,11 @@
     function descargarCertificado() {
         const call = document.getElementById('callInput').value.trim().toUpperCase();
         
-        // 1. Descargar imagen JPG
         const enlace = document.createElement('a');
         enlace.download = `Certificado_${call}.jpg`;
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        // 2. Registrar descarga en Sheet1 vía baliza
         const tracker = new Image();
         tracker.src = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
     }
