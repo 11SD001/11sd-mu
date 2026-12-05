@@ -81,8 +81,7 @@
 </div>
 
 <script>
-    const URL_LOG_GOOGLE = 'https://google.com';
-    const URL_REGISTRO_GOOGLE = 'https://google.com';
+    const URL_GOOGLE_API = 'https://google.com';
 
     const canvas = document.getElementById('lienzo');
     const ctx = canvas.getContext('2d');
@@ -98,24 +97,9 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    function cargarListaEnVivo() {
-        return fetch(URL_LOG_GOOGLE, { cache: 'no-store' })
-            .then(res => res.text())
-            .then(texto => {
-                baseDeDatos = {};
-                const lineas = texto.split(/\r?\n/);
-                for (let i = 1; i < lineas.length; i++) {
-                    const linea = lineas[i].trim();
-                    if (linea) {
-                        const partes = linea.split(',');
-                        const call = partes[0].replace(/"/g, '').trim().toUpperCase();
-                        const nombre = partes[1] ? partes[1].replace(/"/g, '').trim() : '';
-                        if (call) {
-                            baseDeDatos[call] = nombre;
-                        }
-                    }
-                }
-            });
+    async function cargarListaEnVivo() {
+        const res = await fetch(`${URL_GOOGLE_API}?accion=leer&t=${Date.now()}`);
+        baseDeDatos = await res.json();
     }
 
     cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
@@ -182,7 +166,7 @@
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        const urlConDatos = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
+        const urlConDatos = `${URL_GOOGLE_API}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
         fetch(urlConDatos, { mode: 'no-cors' }).catch(err => console.error('Error registrando:', err));
     }
 </script>
