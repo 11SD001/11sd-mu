@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Certificados - 11SD/MU</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f9;
+            text-align: center;
+            padding: 20px;
+        }
+        .contenedor {
+            max-width: 850px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        input {
+            padding: 12px;
+            font-size: 16px;
+            margin: 8px;
+            width: 260px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            text-transform: uppercase;
+        }
+        input#nombreInput {
+            text-transform: none;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+        }
+        button:hover {
+            background-color: #004494;
+        }
+        #btnDescargar {
+            background-color: #28a745;
+            display: none;
+        }
+        #btnDescargar:hover {
+            background-color: #218838;
+        }
+        #mensajeError {
+            color: #d9534f;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        canvas {
+            max-width: 100%;
+            height: auto;
+            margin-top: 20px;
+            border: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+
+<div class="contenedor">
+    <h2>Descarga tu Certificado Oficial - 11SD/MU</h2>
+    <p>Introduce tu indicativo (Callsign) para validar tu participación:</p>
+    
+    <input type="text" id="callInput" placeholder="Ej: 11SD001">
+    <input type="text" id="nombreInput" placeholder="Tu Nombre (Opcional si está en lista)">
+    <br>
+    <button onclick="validarYGenerar()">Validar y Generar</button>
+    <button id="btnDescargar" onclick="descargarCertificado()">Descargar Certificado (JPG)</button>
+    
+    <p id="mensajeError"></p>
+    <canvas id="lienzo"></canvas>
+</div>
+
+<script>
+    // 1. Enlace en vivo a tu pestaña Log de Google Sheets (lee los indicativos al instante)
+    const URL_LOG_GOOGLE = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR7Ngmy1PAgfOLcmmtKn-zb8R81mrJwMQcnk9yTMNumXuX2qamTgJml8DD2unhV-SLMPPPHG0tElRPV/pub?gid=909583565&single=true&output=csv';
+
+    // 2. Enlace al registro de descargas en Google Sheets (guarda el conteo de quién lo baja)
+    const URL_REGISTRO_GOOGLE = 'https://google.com';
+
+    const canvas = document.getElementById('lienzo');
+    const ctx = canvas.getContext('2d');
+    const imagen = new Image();
+    imagen.src = 'plantilla.jpg';
+
+    let baseDeDatos = {};
+    let nombreActualGenerado = '';
+    let listaCargada = false;
+
+    imagen.onload = function() {
+        canvas.width = imagen.width;
+        canvas.height = imagen.height;
+        ctx.drawImage(imagen, 0, 0);
+    };
+
+    // Cargar lista en tiempo real desde Google Sheets (añadiendo marca de tiempo para evitar caché)
+    function cargarListaEnVivo() {
+        return fetch(URL_LOG_GOOGLE + '&t=' + Date.now())
+            .then(res => res.text())
+            .then(texto => {
+                baseDeDatos = {};
+                const lineas = texto.split(/\r?\n/);
+                for (let i = 1; i < lineas.length; i++) {
+                    const linea = lineas[i].trim();
+                    if (linea) {
+                        const partes = linea.split(',');
+                        const call = partes[0].replace(/"/g, '').trim().toUpperCase();
+                        const nombre = partes[1] ? partes[1].replace(/"/g, '').trim() : '';
+                        if (call) {
+                            baseDeDatos[call] = nombre;
+                        }
+                    }
+                }
+                listaCargada = true;
+            });
+    }
+
+    // Cargar al abrir la página
+    cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
+
+    async function validarYGenerar() {
+        const callIngresado = document.getElementById('callInput').value.trim().toUpperCase();
+        const nombreManual = document.getElementById('nombreInput').value.trim();
+        const mensajeError = document.getElementById('mensajeError');
+        const btnDescargar = document.getElementById('btnDescargar');
+
+        mensajeError.textContent = '';
+        btnDescargar.style.display = 'none';
+
+        if (!callIngresado) {
+            mensajeError.textContent = 'Por favor, escribe tu indicativo (Callsign).';
+            return;
+        }
+
+        // Volver a consultar Google Sheets en el momento por si acabas de añadir el indicativo hace segundos
+        mensajeError.style.color = '#0056b3';
+        mensajeError.textContent = 'Verificando indicativo en el log oficial...';
+        try {
+            await cargarListaEnVivo();
+        } catch (e) {}
+
+        mensajeError.style.color = '#d9534f';
+        mensajeError.textContent = '';
+
+        if (!(callIngresado in baseDeDatos)) {
+            mensajeError.textContent = 'Lo sentimos, este indicativo aún no figura en el log oficial.';
+            return;
+        }
+
+        nombreActualGenerado = (baseDeDatos[callIngresado] || nombreManual).toUpperCase();
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(imagen, 0, 0);
+
+        ctx.fillStyle = "#111111"; 
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const anchoMaximoCaja = canvas.width * 0.56;
+
+        // 1. CAJA SUPERIOR -> CALLSIGN
+        ctx.font = "bold 54px Arial";
+        ctx.fillText(callIngresado, canvas.width / 2, canvas.height * 0.744);
+
+        // 2. CAJA INFERIOR -> NOMBRE DEL OPERADOR
+        if (nombreActualGenerado) {
+            let tamanoNombre = 46;
+            ctx.font = `bold ${tamanoNombre}px Arial`;
+            while (ctx.measureText(nombreActualGenerado).width > anchoMaximoCaja && tamanoNombre > 24) {
+                tamanoNombre -= 2;
+                ctx.font = `bold ${tamanoNombre}px Arial`;
+            }
+            ctx.fillText(nombreActualGenerado, canvas.width / 2, canvas.height * 0.835);
+        }
+
+        btnDescargar.style.display = 'inline-block';
+    }
+
+    function descargarCertificado() {
+        const call = document.getElementById('callInput').value.trim().toUpperCase();
+        
+        // 1. Descargar imagen JPG
+        const enlace = document.createElement('a');
+        enlace.download = `Certificado_${call}.jpg`;
+        enlace.href = canvas.toDataURL('image/jpeg', 0.95);
+        enlace.click();
+
+        // 2. Enviar registro silencioso a tu Google Sheet
+        if (URL_REGISTRO_GOOGLE && URL_REGISTRO_GOOGLE.startsWith('http')) {
+            fetch(URL_REGISTRO_GOOGLE, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    callsign: call,
+                    nombre: nombreActualGenerado
+                })
+            }).catch(err => console.error('Error registrando descarga:', err));
+        }
+    }
+</script>
+
+</body>
+</html>
