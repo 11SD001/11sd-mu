@@ -81,7 +81,9 @@
 </div>
 
 <script>
-    const URL_GOOGLE_API = 'https://google.com';
+    // ID directo de tu hoja de cálculo 11SD-MU-LOG (lectura nativa instantánea sin caché)
+    const SHEET_ID = '17taC_77ErbvRT0xYLSAGk-JuMifqBPA_bb_G5scS0IA';
+    const URL_REGISTRO_GOOGLE = 'https://google.com';
 
     const canvas = document.getElementById('lienzo');
     const ctx = canvas.getContext('2d');
@@ -97,34 +99,51 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    // Lectura en vivo vía JSONP (salta el bloqueo CORS de Google Apps Script)
+    // Motor nativo Google Visualization (lee la pestaña LOG al instante sin bloqueos CORS)
     function cargarListaEnVivo() {
         return new Promise((resolve, reject) => {
-            const nombreFuncion = 'cb_' + Date.now();
+            const nombreCallback = 'gvizCb_' + Date.now();
             const script = document.createElement('script');
-            
+
             const temporizador = setTimeout(() => {
-                delete window[nombreFuncion];
+                delete window[nombreCallback];
                 script.remove();
                 reject(new Error('Tiempo de espera agotado'));
             }, 10000);
 
-            window[nombreFuncion] = function(datos) {
+            window[nombreCallback] = function(respuesta) {
                 clearTimeout(temporizador);
-                baseDeDatos = datos || {};
-                delete window[nombreFuncion];
+                delete window[nombreCallback];
                 script.remove();
+
+                if (!respuesta || respuesta.status !== 'ok' || !respuesta.table) {
+                    reject(new Error('Verifica que el botón Share esté en Anyone with the link'));
+                    return;
+                }
+
+                baseDeDatos = {};
+                const filas = respuesta.table.rows;
+                for (let i = 0; i < filas.length; i++) {
+                    const celdas = filas[i].c;
+                    if (celdas && celdas[0] && celdas[0].v) {
+                        const call = String(celdas[0].v).trim().toUpperCase();
+                        const nombre = (celdas[1] && celdas[1].v) ? String(celdas[1].v).trim() : '';
+                        if (call && call !== 'CALLSIGN') {
+                            baseDeDatos[call] = nombre;
+                        }
+                    }
+                }
                 resolve();
             };
 
             script.onerror = function() {
                 clearTimeout(temporizador);
-                delete window[nombreFuncion];
+                delete window[nombreCallback];
                 script.remove();
-                reject(new Error('No se pudo cargar el script de Google'));
+                reject(new Error('No se pudo conectar con Google Sheets'));
             };
 
-            script.src = `${URL_GOOGLE_API}?accion=leer&callback=${nombreFuncion}&t=${Date.now()}`;
+            script.src = `https://google.com{SHEET_ID}/gviz/tq?sheet=LOG&tqx=out:json;responseHandler:${nombreCallback}&t=${Date.now()}`;
             document.body.appendChild(script);
         });
     }
@@ -150,7 +169,7 @@
             await cargarListaEnVivo();
         } catch (err) {
             mensajeError.style.color = '#d9534f';
-            mensajeError.textContent = 'Error de conexión con Google Sheets (' + err.message + ').';
+            mensajeError.textContent = 'Error: ' + err.message;
             return;
         }
 
@@ -197,9 +216,9 @@
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        // 2. Registrar descarga en Google Sheets vía baliza de imagen (100% libre de bloqueo CORS)
+        // 2. Registrar descarga en Sheet1 vía baliza
         const tracker = new Image();
-        tracker.src = `${URL_GOOGLE_API}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
+        tracker.src = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
     }
 </script>
 
