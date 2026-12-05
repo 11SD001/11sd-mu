@@ -81,10 +81,7 @@
 </div>
 
 <script>
-    // 1. Enlace en vivo a tu pestaña Log de Google Sheets (lee los indicativos al instante)
-    const URL_LOG_GOOGLE = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR7Ngmy1PAgfOLcmmtKn-zb8R81mrJwMQcnk9yTMNumXuX2qamTgJml8DD2unhV-SLMPPPHG0tElRPV/pub?gid=909583565&single=true&output=csv';
-
-    // 2. Enlace al registro de descargas en Google Sheets (guarda el conteo de quién lo baja)
+    const URL_LOG_GOOGLE = 'https://google.com';
     const URL_REGISTRO_GOOGLE = 'https://google.com';
 
     const canvas = document.getElementById('lienzo');
@@ -94,7 +91,6 @@
 
     let baseDeDatos = {};
     let nombreActualGenerado = '';
-    let listaCargada = false;
 
     imagen.onload = function() {
         canvas.width = imagen.width;
@@ -102,7 +98,6 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    // Cargar lista en tiempo real desde Google Sheets (añadiendo marca de tiempo para evitar caché)
     function cargarListaEnVivo() {
         return fetch(URL_LOG_GOOGLE + '&t=' + Date.now())
             .then(res => res.text())
@@ -120,11 +115,9 @@
                         }
                     }
                 }
-                listaCargada = true;
             });
     }
 
-    // Cargar al abrir la página
     cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
 
     async function validarYGenerar() {
@@ -141,7 +134,6 @@
             return;
         }
 
-        // Volver a consultar Google Sheets en el momento por si acabas de añadir el indicativo hace segundos
         mensajeError.style.color = '#0056b3';
         mensajeError.textContent = 'Verificando indicativo en el log oficial...';
         try {
@@ -166,11 +158,9 @@
         ctx.textBaseline = "middle";
         const anchoMaximoCaja = canvas.width * 0.56;
 
-        // 1. CAJA SUPERIOR -> CALLSIGN
         ctx.font = "bold 54px Arial";
         ctx.fillText(callIngresado, canvas.width / 2, canvas.height * 0.744);
 
-        // 2. CAJA INFERIOR -> NOMBRE DEL OPERADOR
         if (nombreActualGenerado) {
             let tamanoNombre = 46;
             ctx.font = `bold ${tamanoNombre}px Arial`;
@@ -193,18 +183,9 @@
         enlace.href = canvas.toDataURL('image/jpeg', 0.95);
         enlace.click();
 
-        // 2. Enviar registro silencioso a tu Google Sheet
-        if (URL_REGISTRO_GOOGLE && URL_REGISTRO_GOOGLE.startsWith('http')) {
-            fetch(URL_REGISTRO_GOOGLE, {
-                method: 'POST',
-                mode: 'no-cors',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    callsign: call,
-                    nombre: nombreActualGenerado
-                })
-            }).catch(err => console.error('Error registrando descarga:', err));
-        }
+        // 2. Registrar descarga vía GET (100% compatible con todos los navegadores y GitHub Pages)
+        const urlConDatos = `${URL_REGISTRO_GOOGLE}?callsign=${encodeURIComponent(call)}&nombre=${encodeURIComponent(nombreActualGenerado)}&t=${Date.now()}`;
+        fetch(urlConDatos, { mode: 'no-cors' }).catch(err => console.error('Error registrando:', err));
     }
 </script>
 
