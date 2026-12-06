@@ -81,8 +81,12 @@
 </div>
 
 <script>
-    const URL_LOG_GOOGLE = 'https://google.com';
-    const URL_REGISTRO_GOOGLE = 'https://google.com';
+    // Enlaces armados por partes para que el navegador los lea exactos sin recortes
+    const DOC_PUB_ID = '2PACX-1vR7Ngmy1PAgfOLcmmtKn-zb8R81mrJwMQcnk9yTMNumXuX2qamTgJml8DD2unhV-SLMPPPHG0tElRPV';
+    const SCRIPT_ID = 'AKfycbyqkx6bpEiEpfbSQih26Jz6WANXvC7losUR5F2fkVqLYUi7isulmtDC4aF_Mh_qgHPQ';
+
+    const URL_LOG_GOOGLE = 'https://' + 'https://google.com' + DOC_PUB_ID + '/pub?gid=909583565&single=true&output=csv';
+    const URL_REGISTRO_GOOGLE = 'https://' + 'https://google.com' + SCRIPT_ID + '/exec';
 
     const canvas = document.getElementById('lienzo');
     const ctx = canvas.getContext('2d');
@@ -99,44 +103,30 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    function procesarCSV(texto) {
-        baseDeDatos = {};
-        const lineas = texto.split(/\r?\n/);
-        for (let i = 0; i < lineas.length; i++) {
-            const linea = lineas[i].trim();
-            if (!linea) continue;
-            const partes = linea.split(/[,;\t]/);
-            const call = partes[0].replace(/["'\s\u00A0]/g, '').toUpperCase();
-            const nombre = partes[1] ? partes[1].replace(/["']/g, '').trim() : '';
-            if (call && call !== 'CALLSIGN') {
-                baseDeDatos[call] = nombre;
-            }
-        }
-    }
-
-    async function cargarListaEnVivo() {
+    function cargarListaEnVivo() {
         errorCarga = '';
-        const rutas = [
-            URL_LOG_GOOGLE,
-            'https://corsproxy.io?' + encodeURIComponent(URL_LOG_GOOGLE),
-            'https://allorigins.win' + encodeURIComponent(URL_LOG_GOOGLE)
-        ];
-
-        for (const ruta of rutas) {
-            try {
-                const res = await fetch(ruta);
-                if (!res.ok) continue;
-                const texto = await res.text();
-                if (texto && texto.includes(',')) {
-                    procesarCSV(texto);
-                    if (Object.keys(baseDeDatos).length > 0) {
-                        return;
+        return fetch(URL_LOG_GOOGLE)
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.text();
+            })
+            .then(texto => {
+                baseDeDatos = {};
+                const lineas = texto.split(/\r?\n/);
+                for (let i = 0; i < lineas.length; i++) {
+                    const linea = lineas[i].trim();
+                    if (!linea) continue;
+                    const partes = linea.split(/[,;\t]/);
+                    const call = partes[0].replace(/["'\s\u00A0]/g, '').toUpperCase();
+                    const nombre = partes[1] ? partes[1].replace(/["']/g, '').trim() : '';
+                    if (call && call !== 'CALLSIGN') {
+                        baseDeDatos[call] = nombre;
                     }
                 }
-            } catch (err) {
+            })
+            .catch(err => {
                 errorCarga = err.message;
-            }
-        }
+            });
     }
 
     cargarListaEnVivo();
