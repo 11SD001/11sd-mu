@@ -91,6 +91,7 @@
 
     let baseDeDatos = {};
     let nombreActualGenerado = '';
+    let errorCarga = '';
 
     imagen.onload = function() {
         canvas.width = imagen.width;
@@ -99,29 +100,35 @@
     };
 
     function cargarListaEnVivo() {
+        errorCarga = '';
         return fetch(URL_LOG_GOOGLE)
-            .then(res => res.text())
+            .then(res => {
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.text();
+            })
             .then(texto => {
                 baseDeDatos = {};
                 const lineas = texto.split(/\r?\n/);
-                for (let i = 1; i < lineas.length; i++) {
+                for (let i = 0; i < lineas.length; i++) {
                     const linea = lineas[i].trim();
-                    if (linea) {
-                        const partes = linea.split(',');
-                        const call = partes[0].replace(/"/g, '').trim().toUpperCase();
-                        const nombre = partes[1] ? partes[1].replace(/"/g, '').trim() : '';
-                        if (call) {
-                            baseDeDatos[call] = nombre;
-                        }
+                    if (!linea) continue;
+                    const partes = linea.split(/[,;\t]/);
+                    const call = partes[0].replace(/["'\s\u00A0]/g, '').toUpperCase();
+                    const nombre = partes[1] ? partes[1].replace(/["']/g, '').trim() : '';
+                    if (call && call !== 'CALLSIGN') {
+                        baseDeDatos[call] = nombre;
                     }
                 }
+            })
+            .catch(err => {
+                errorCarga = err.message;
             });
     }
 
-    cargarListaEnVivo().catch(err => console.error('Error cargando log:', err));
+    cargarListaEnVivo();
 
     async function validarYGenerar() {
-        const callIngresado = document.getElementById('callInput').value.trim().toUpperCase();
+        const callIngresado = document.getElementById('callInput').value.replace(/[\s\u00A0]/g, '').toUpperCase();
         const nombreManual = document.getElementById('nombreInput').value.trim();
         const mensajeError = document.getElementById('mensajeError');
         const btnDescargar = document.getElementById('btnDescargar');
@@ -136,15 +143,14 @@
 
         mensajeError.style.color = '#0056b3';
         mensajeError.textContent = 'Verificando indicativo en el log oficial...';
-        try {
-            await cargarListaEnVivo();
-        } catch (e) {}
+        await cargarListaEnVivo();
 
+        const totalCargados = Object.keys(baseDeDatos).length;
         mensajeError.style.color = '#d9534f';
         mensajeError.textContent = '';
 
         if (!(callIngresado in baseDeDatos)) {
-            mensajeError.textContent = 'Lo sentimos, este indicativo aún no figura en el log oficial.';
+            mensajeError.textContent = `Lo sentimos, este indicativo aún no figura en el log oficial. (Log cargado: ${totalCargados} estaciones${errorCarga ? ' | Error: ' + errorCarga : ''})`;
             return;
         }
 
