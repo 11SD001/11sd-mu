@@ -99,30 +99,44 @@
         ctx.drawImage(imagen, 0, 0);
     };
 
-    function cargarListaEnVivo() {
+    function procesarCSV(texto) {
+        baseDeDatos = {};
+        const lineas = texto.split(/\r?\n/);
+        for (let i = 0; i < lineas.length; i++) {
+            const linea = lineas[i].trim();
+            if (!linea) continue;
+            const partes = linea.split(/[,;\t]/);
+            const call = partes[0].replace(/["'\s\u00A0]/g, '').toUpperCase();
+            const nombre = partes[1] ? partes[1].replace(/["']/g, '').trim() : '';
+            if (call && call !== 'CALLSIGN') {
+                baseDeDatos[call] = nombre;
+            }
+        }
+    }
+
+    async function cargarListaEnVivo() {
         errorCarga = '';
-        return fetch(URL_LOG_GOOGLE)
-            .then(res => {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                return res.text();
-            })
-            .then(texto => {
-                baseDeDatos = {};
-                const lineas = texto.split(/\r?\n/);
-                for (let i = 0; i < lineas.length; i++) {
-                    const linea = lineas[i].trim();
-                    if (!linea) continue;
-                    const partes = linea.split(/[,;\t]/);
-                    const call = partes[0].replace(/["'\s\u00A0]/g, '').toUpperCase();
-                    const nombre = partes[1] ? partes[1].replace(/["']/g, '').trim() : '';
-                    if (call && call !== 'CALLSIGN') {
-                        baseDeDatos[call] = nombre;
+        const rutas = [
+            URL_LOG_GOOGLE,
+            'https://corsproxy.io?' + encodeURIComponent(URL_LOG_GOOGLE),
+            'https://allorigins.win' + encodeURIComponent(URL_LOG_GOOGLE)
+        ];
+
+        for (const ruta of rutas) {
+            try {
+                const res = await fetch(ruta);
+                if (!res.ok) continue;
+                const texto = await res.text();
+                if (texto && texto.includes(',')) {
+                    procesarCSV(texto);
+                    if (Object.keys(baseDeDatos).length > 0) {
+                        return;
                     }
                 }
-            })
-            .catch(err => {
+            } catch (err) {
                 errorCarga = err.message;
-            });
+            }
+        }
     }
 
     cargarListaEnVivo();
